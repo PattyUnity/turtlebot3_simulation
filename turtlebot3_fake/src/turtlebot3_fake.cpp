@@ -52,11 +52,29 @@ bool Turtlebot3Fake::init()
     robot_radius_     = 0.220;
   }
 
+  std::string ns = ros::this_node::getNamespace();
+  ROS_INFO("NAMESPACE: %s", ns.c_str());
+  if (ns.front() == '/') {
+      ns = ns.substr(1);
+      if (ns.length() > 0)
+        ns += "/"; // Append '/' if namespace is not empty
+  }
+
+  // Define frame strings separately
+  std::string odom_frame = ns + "odom";
+  std::string base_frame = ns + "base_footprint";
+
   nh_.param("wheel_left_joint_name", joint_states_name_[LEFT],  std::string("wheel_left_joint"));
   nh_.param("wheel_right_joint_name", joint_states_name_[RIGHT],  std::string("wheel_right_joint"));
   nh_.param("joint_states_frame", joint_states_.header.frame_id, std::string("base_footprint"));
-  nh_.param("odom_frame", odom_.header.frame_id, std::string("odom"));
-  nh_.param("base_frame", odom_.child_frame_id, std::string("base_footprint"));
+  nh_.param("odom_frame", odom_.header.frame_id, odom_frame);  // Corrected
+  nh_.param("base_frame", odom_.child_frame_id, base_frame);  // Corrected
+  ROS_INFO("ODOM_FRAME_ID: %s ", odom_.header.frame_id.c_str());
+
+  // NEW: Fetch initial pose parameters from launch file
+  nh_priv_.getParam("initial_pose_x", odom_pose_[0]);
+  nh_priv_.getParam("initial_pose_y", odom_pose_[1]);  
+  
 
   // initialize variables
   wheel_speed_cmd_[LEFT]  = 0.0;
@@ -78,8 +96,8 @@ bool Turtlebot3Fake::init()
   memcpy(&(odom_.pose.covariance),pcov,sizeof(double)*36);
   memcpy(&(odom_.twist.covariance),pcov,sizeof(double)*36);
 
-  odom_pose_[0] = 0.0;
-  odom_pose_[1] = 0.0;
+  // odom_pose_[0] = 0.0;
+  // odom_pose_[1] = 0.0;
   odom_pose_[2] = 0.0;
 
   odom_vel_[0] = 0.0;
@@ -98,6 +116,13 @@ bool Turtlebot3Fake::init()
 
   // initialize subscribers
   cmd_vel_sub_  = nh_.subscribe("cmd_vel", 100,  &Turtlebot3Fake::commandVelocityCallback, this);
+  ROS_INFO("WARPING robot1 and robot2 from RVIZ using 2D Pose Estimate and 2D Nav Goal, respectively");
+  if (ns == "robot1/" | ns == "") {
+    initial_pose_sub_1_ = nh_.subscribe("/initialpose", 10, &Turtlebot3Fake::initialPoseCallback1, this);
+  } else if (ns == "robot2/") {
+    initial_pose_sub_2_ = nh_.subscribe("/move_base_simple/goal", 10, &Turtlebot3Fake::initialPoseCallback2, this);
+  }
+  
 
   prev_update_time_ = ros::Time::now();
 
@@ -116,6 +141,20 @@ void Turtlebot3Fake::commandVelocityCallback(const geometry_msgs::TwistConstPtr 
 
   wheel_speed_cmd_[LEFT]  = goal_linear_velocity_ - (goal_angular_velocity_ * wheel_seperation_ / 2);
   wheel_speed_cmd_[RIGHT] = goal_linear_velocity_ + (goal_angular_velocity_ * wheel_seperation_ / 2);
+}
+
+//rviz warp
+void Turtlebot3Fake::initialPoseCallback1(const geometry_msgs::PoseWithCovarianceStampedConstPtr msg) {
+  ROS_INFO("%f %f", msg->pose.pose.position.x,msg->pose.pose.position.y);
+  odom_pose_[0] = msg->pose.pose.position.x;
+  odom_pose_[1] = msg->pose.pose.position.y;
+  odom_pose_[2] = 0.0;
+}
+//rviz warp
+void Turtlebot3Fake::initialPoseCallback2(const geometry_msgs::PoseStampedConstPtr msg) {
+  odom_pose_[0] = msg->pose.position.x;
+  odom_pose_[1] = msg->pose.position.y;
+  odom_pose_[2] = 0.0;
 }
 
 /*******************************************************************************

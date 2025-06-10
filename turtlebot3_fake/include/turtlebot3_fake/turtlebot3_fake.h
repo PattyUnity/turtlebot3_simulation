@@ -28,6 +28,8 @@
 #include <sensor_msgs/JointState.h>
 #include <geometry_msgs/Vector3.h>
 #include <geometry_msgs/Twist.h>
+#include <geometry_msgs/PoseStamped.h>
+#include <geometry_msgs/PoseWithCovarianceStamped.h>
 #include <tf/tf.h>
 #include <tf/transform_broadcaster.h>
 #include <nav_msgs/Odometry.h>
@@ -81,6 +83,8 @@ class Turtlebot3Fake
 
   // ROS Topic Subscribers
   ros::Subscriber cmd_vel_sub_;
+  ros::Subscriber initial_pose_sub_1_; //rviz warp
+  ros::Subscriber initial_pose_sub_2_; //rviz warp
 
   sensor_msgs::JointState joint_states_;
   nav_msgs::Odometry odom_;
@@ -106,6 +110,8 @@ class Turtlebot3Fake
 
   // Function prototypes
   void commandVelocityCallback(const geometry_msgs::TwistConstPtr cmd_vel_msg);
+  void initialPoseCallback1(const geometry_msgs::PoseWithCovarianceStampedConstPtr msg); //rviz warp
+  void initialPoseCallback2(const geometry_msgs::PoseStampedConstPtr msg); //rviz warp
   bool updateOdometry(ros::Duration diff_time);
   void updateJoint(void);
   void updateTF(geometry_msgs::TransformStamped& odom_tf);
