@@ -35,6 +35,28 @@ Turtlebot3Fake::Turtlebot3Fake()
   init_variables();
 
   /************************************************************
+  ** Set initial pose from parameters (after init_variables)
+  ************************************************************/
+  double temp_x_initial = 0.0, temp_y_initial = 0.0;
+  this->get_parameter_or<double>("x_initial", temp_x_initial, 0.0);
+  this->get_parameter_or<double>("y_initial", temp_y_initial, 0.0);
+  odom_pose_[0] = static_cast<float>(temp_x_initial);
+  odom_pose_[1] = static_cast<float>(temp_y_initial);
+  
+  std::string ns = this->get_namespace();
+
+  RCLCPP_INFO(this->get_logger(), "NAMESPACE: %s", ns.c_str());
+
+  if (ns.front() == '/') {
+      ns = ns.substr(1);
+      if (ns.length() > 0)
+        ns += "/"; // Append '/' if namespace is not empty
+  }
+
+  // Define frame strings separately
+  std::string odom_frame = ns + "odom";
+  std::string base_frame = ns + "base_footprint";
+  /************************************************************
   ** Initialise ROS publishers and subscribers
   ************************************************************/
   auto qos = rclcpp::QoS(rclcpp::KeepLast(10));
@@ -53,12 +75,32 @@ Turtlebot3Fake::Turtlebot3Fake()
       this, \
       std::placeholders::_1));
 
+  // Setup initial pose subscribers based on namespace
+  // RCLCPP_INFO(this->get_logger(), "WARPING robot1 and robot2 from RVIZ using 2D Pose Estimate and 2D Nav Goal, respectively");
+
+    initial_pose_sub_1 = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+      "initialpose", \
+      qos, \
+      std::bind(
+        &Turtlebot3Fake::initial_pose_callback_1, \
+        this, \
+        std::placeholders::_1));
+    
+    intial_pose_sub_2_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
+      "set_initalpose", \
+      qos, \
+      std::bind(
+        &Turtlebot3Fake::initial_pose_callback_2, \
+        this, \
+        std::placeholders::_1));
+  
+
   /************************************************************
   ** initialise ROS timers
   ************************************************************/
   update_timer_ = this->create_wall_timer(10ms, std::bind(&Turtlebot3Fake::update_callback, this));
 
-  RCLCPP_INFO(this->get_logger(), "Turtlebot3 fake node has been initialised");
+  RCLCPP_INFO(this->get_logger(), "Turtlebot3 fake node has been initialised testing");
 }
 
 Turtlebot3Fake::~Turtlebot3Fake()
@@ -77,6 +119,8 @@ void Turtlebot3Fake::init_parameters()
   this->declare_parameter<std::string>("base_frame");
   this->declare_parameter<double>("wheels.separation");
   this->declare_parameter<double>("wheels.radius");
+  this->declare_parameter<double>("x_initial", 0.0);
+  this->declare_parameter<double>("y_initial", 0.0);
 
   // Get parameters from yaml
   this->get_parameter_or<std::string>(
@@ -145,6 +189,29 @@ void Turtlebot3Fake::command_velocity_callback(
     (goal_angular_velocity_ * wheel_seperation_ / 2);
 }
 
+void Turtlebot3Fake::initial_pose_callback_1(
+  const geometry_msgs::msg::PoseWithCovarianceStamped::SharedPtr initial_pose_msg)
+{
+  RCLCPP_INFO(this->get_logger(), "Initial pose (callback 1): %f %f", 
+    initial_pose_msg->pose.pose.position.x, initial_pose_msg->pose.pose.position.y);
+  
+  odom_pose_[0] = initial_pose_msg->pose.pose.position.x;
+  odom_pose_[1] = initial_pose_msg->pose.pose.position.y;
+  odom_pose_[2] = 0.0;
+}
+
+void Turtlebot3Fake::initial_pose_callback_2(
+  const geometry_msgs::msg::PoseStamped::SharedPtr initial_pose_msg)
+{
+  RCLCPP_INFO(this->get_logger(), "Initial pose (callback 2): %f %f", 
+    initial_pose_msg->pose.position.x, initial_pose_msg->pose.position.y);
+  
+  odom_pose_[0] = initial_pose_msg->pose.position.x;
+  odom_pose_[1] = initial_pose_msg->pose.position.y;
+  odom_pose_[2] = 0.0;
+}
+
+
 /********************************************************************************
 ** Update functions
 ********************************************************************************/
@@ -176,6 +243,8 @@ void Turtlebot3Fake::update_callback()
   tf2_msgs::msg::TFMessage odom_tf_msg;
   odom_tf_msg.transforms.push_back(odom_tf);
   tf_pub_->publish(odom_tf_msg);
+
+  // RCLCPP_INFO(this->get_logger(), "Published TF from %s to %s", odom_tf.header.frame_id.c_str(), odom_tf.child_frame_id.c_str());
 }
 
 bool Turtlebot3Fake::update_odometry(const rclcpp::Duration & duration)

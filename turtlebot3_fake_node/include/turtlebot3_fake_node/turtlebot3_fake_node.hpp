@@ -28,6 +28,9 @@
 #include "tf2_msgs/msg/tf_message.hpp"
 #include "turtlebot3_msgs/msg/sensor_state.hpp"
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
+
 #define LEFT 0
 #define RIGHT 1
 
@@ -52,6 +55,14 @@ private:
 
   // ROS topic subscribers
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
+  
+  // ros::Subscriber initial_pose_sub_1_; //rviz warp
+  rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr initial_pose_sub_1; //rviz warp
+  rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr intial_pose_sub_2_; //2D nav goal
+
+
+
+  
 
 
   nav_msgs::msg::Odometry odom_;
@@ -73,6 +84,8 @@ private:
   void init_parameters();
   void init_variables();
   void command_velocity_callback(const geometry_msgs::msg::Twist::SharedPtr cmd_vel_msg);
+  void initial_pose_callback_1(const geometry_msgs::msg::PoseWithCovarianceStamped::SharedPtr initial_pose_msg);
+  void initial_pose_callback_2(const geometry_msgs::msg::PoseStamped::SharedPtr initial_pose_msg);
   void update_callback();
   bool update_odometry(const rclcpp::Duration & diff_time);
   void update_joint_state();
